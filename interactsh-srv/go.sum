@@ -342,10 +342,10 @@ github.com/tklauser/go-sysconf v0.3.16 h1:frioLaCQSsF5Cy1jgRBrzr6t502KIIwQ0MArYI
 github.com/tklauser/go-sysconf v0.3.16/go.mod h1:/qNL9xxDhc7tx3HSRsLWNnuzbVfh3e7gh/BmM179nYI=
 github.com/tklauser/numcpus v0.11.0 h1:nSTwhKH5e1dMNsCdVBukSZrURJRoHbSEQjdEbY+9RXw=
 github.com/tklauser/numcpus v0.11.0/go.mod h1:z+LwcLq54uWZTX0u/bGobaV34u6V7KNlTZejzM6/3MQ=
-github.com/vjeantet/goldap v0.0.0-20260218214109-3dcf54ec83d6 h1:iNX0M2nafoOpgUyQJ1CgtbVzScps177P+3+K7R37THI=
-github.com/vjeantet/goldap v0.0.0-20260218214109-3dcf54ec83d6/go.mod h1:aj1IFnuSzoqIC0eLF+d92jyaS8j+zYMnxL6uj5cIlh0=
-github.com/vjeantet/ldapserver v1.0.2-0.20260218215457-e117373377c0 h1:xT6cs7v8vYnQG7XASGc2KR5UD0aVFqbJ1WeQKgENh5c=
-github.com/vjeantet/ldapserver v1.0.2-0.20260218215457-e117373377c0/go.mod h1:d65CssEBlT0izJ2No4RNlQakbdO4ZHI41q9aFnO0mRE=
+github.com/vjeantet/goldap v0.0.0-20261205103822-aade2d6f67dc h1:INMROwx5CtlfBZDSJHeLUP0kErwD/j8ZGcpTl2QIy8A=
+github.com/vjeantet/goldap v0.0.0-20261205103822-aade2d6f67dc/go.mod h1:aj1IFnuSzoqIC0eLF+d92jyaS8j+zYMnxL6uj5cIlh0=
+github.com/vjeantet/ldapserver v1.3.1 h1:W04hQ7lOs9sq7FNUm3nRrVxDhmo8TbFR4oLFdJiMyJI=
+github.com/vjeantet/ldapserver v1.3.1/go.mod h1:AGat7MDe8xGvvJhsT6dtEKPX/GZiuTLbBphQ6Q4PEgY=
 github.com/weppos/publicsuffix-go v0.13.0/go.mod h1:z3LCPQ38eedDQSwmsSRW4Y7t2L8Ln16JPQ02lHAdn5k=
 github.com/weppos/publicsuffix-go v0.40.2/go.mod h1:XsLZnULC3EJ1Gvk9GVjuCTZ8QUu9ufE4TZpOizDShko=
 github.com/weppos/publicsuffix-go v0.50.3-0.20260104170930-90713dec78f2 h1:LiQSn5u8Nc6V/GixI+SWxt+YkNIyfKIlkVRULSw2Zt0=
