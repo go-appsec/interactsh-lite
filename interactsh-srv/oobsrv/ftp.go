@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"os"
@@ -42,16 +43,32 @@ func (d *ftpDriver) realPath(path string) string {
 	return filepath.Join(d.rootDir, filepath.Clean("/"+path))
 }
 
+// sanitizePathError rewrites filesystem errors so FTP replies quote only the
+// client-supplied path, keeping the on-disk root out of error messages.
+func sanitizePathError(clientPath string, err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("%s: no such file or directory", clientPath)
+	case errors.Is(err, fs.ErrPermission):
+		return fmt.Errorf("%s: permission denied", clientPath)
+	default:
+		return errors.New("operation failed")
+	}
+}
+
 // safePath resolves symlinks and validates the result stays within rootDir.
 func (d *ftpDriver) safePath(path string) (string, error) {
 	joined := d.realPath(path)
 	resolved, err := filepath.EvalSymlinks(joined)
 	if err != nil {
-		return "", err
+		return "", sanitizePathError(path, err)
 	}
 	resolvedRoot, err := filepath.EvalSymlinks(d.rootDir)
 	if err != nil {
-		return "", err
+		return "", sanitizePathError(path, err)
 	}
 	if resolved != resolvedRoot && !strings.HasPrefix(resolved, resolvedRoot+string(filepath.Separator)) {
 		return "", errors.New("path escapes root directory")
@@ -64,7 +81,11 @@ func (d *ftpDriver) Stat(_ *ftpserver.Context, path string) (os.FileInfo, error)
 	if err != nil {
 		return nil, err
 	}
-	return os.Stat(safe)
+	info, err := os.Stat(safe)
+	if err != nil {
+		return nil, sanitizePathError(path, err)
+	}
+	return info, nil
 }
 
 func (d *ftpDriver) ListDir(_ *ftpserver.Context, path string, callback func(os.FileInfo) error) error {
@@ -74,13 +95,15 @@ func (d *ftpDriver) ListDir(_ *ftpserver.Context, path string, callback func(os.
 	}
 	entries, err := os.ReadDir(safe)
 	if err != nil {
-		return err
+		return sanitizePathError(path, err)
 	}
 	for _, entry := range entries {
-		if info, err := entry.Info(); err != nil {
-			return err
-		} else if err := callback(info); err != nil {
-			return err
+		info, err := entry.Info()
+		if err != nil {
+			return sanitizePathError(filepath.Join(path, entry.Name()), err)
+		}
+		if err := callback(info); err != nil {
+			return sanitizePathError(path, err)
 		}
 	}
 	return nil
@@ -93,17 +116,22 @@ func (d *ftpDriver) GetFile(_ *ftpserver.Context, path string, offset int64) (in
 	}
 	f, err := os.Open(safe)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, sanitizePathError(path, err)
 	}
 	info, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		return 0, nil, err
+		return 0, nil, sanitizePathError(path, err)
+	}
+	// Refuse directories before transfer starts so RETR fails cleanly.
+	if info.IsDir() {
+		_ = f.Close()
+		return 0, nil, fmt.Errorf("%s: is a directory", path)
 	}
 	if offset > 0 {
 		if _, err := f.Seek(offset, io.SeekStart); err != nil {
 			_ = f.Close()
-			return 0, nil, err
+			return 0, nil, sanitizePathError(path, err)
 		}
 	}
 	return info.Size() - offset, f, nil

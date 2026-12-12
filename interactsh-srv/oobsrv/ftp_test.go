@@ -18,8 +18,9 @@ import (
 	ftpserver "goftp.io/server/v2"
 )
 
-// ftpTestServer starts an FTP server on an ephemeral port. Returns the listener address.
-func ftpTestServer(t *testing.T, srv *Server, tlsCfg *tls.Config, implicitTLS bool) string {
+// ftpTestServer starts an FTP server on an ephemeral port.
+// Returns the listener address and the FTP root directory.
+func ftpTestServer(t *testing.T, srv *Server, tlsCfg *tls.Config, implicitTLS bool) (string, string) {
 	t.Helper()
 
 	ftpDir := t.TempDir()
@@ -52,7 +53,7 @@ func ftpTestServer(t *testing.T, srv *Server, tlsCfg *tls.Config, implicitTLS bo
 	go func() { _ = ftpSrv.Serve(ln) }()
 
 	t.Cleanup(func() { _ = ftpSrv.Shutdown() })
-	return ln.Addr().String()
+	return ln.Addr().String(), ftpDir
 }
 
 // ftpDial connects to an FTP server and reads the 220 welcome.
@@ -191,6 +192,36 @@ func TestFtpDriver(t *testing.T) {
 		assert.Error(t, err)
 	})
 
+	t.Run("errors_quote_client_path", func(t *testing.T) {
+		dir := t.TempDir()
+		d := &ftpDriver{rootDir: dir}
+
+		_, statErr := d.Stat(nil, "/missing.txt")
+		listErr := d.ListDir(nil, "/missing-dir", func(os.FileInfo) error { return nil })
+		_, _, getErr := d.GetFile(nil, "/missing.txt", 0)
+		require.Error(t, statErr)
+		require.Error(t, listErr)
+		require.Error(t, getErr)
+
+		for _, err := range []error{statErr, listErr, getErr} {
+			assert.Contains(t, err.Error(), "missing")
+			assert.NotContains(t, err.Error(), dir)
+		}
+	})
+
+	t.Run("get_file_refuses_directory", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "subdir"), 0755))
+		d := &ftpDriver{rootDir: dir}
+
+		size, rc, err := d.GetFile(nil, "/subdir", 0)
+		require.Error(t, err)
+		assert.Nil(t, rc)
+		assert.Equal(t, int64(0), size)
+		assert.Contains(t, err.Error(), "is a directory")
+		assert.NotContains(t, err.Error(), dir)
+	})
+
 	t.Run("delete_file_returns_nil", func(t *testing.T) {
 		d := &ftpDriver{rootDir: t.TempDir()}
 		assert.NoError(t, d.DeleteFile(nil, "/anything.txt"))
@@ -243,7 +274,7 @@ func TestFTPServer(t *testing.T) {
 			c.Token = testToken
 			c.FTP = true
 		})
-		addr := ftpTestServer(t, srv, nil, false)
+		addr, _ := ftpTestServer(t, srv, nil, false)
 
 		tp := ftpDial(t, addr)
 		t.Cleanup(func() { _ = tp.Close() })
@@ -284,7 +315,7 @@ func TestFTPServer(t *testing.T) {
 			c.Token = testToken
 			c.FTP = true
 		})
-		addr := ftpTestServer(t, srv, nil, false)
+		addr, _ := ftpTestServer(t, srv, nil, false)
 
 		tp := ftpDial(t, addr)
 		t.Cleanup(func() { _ = tp.Close() })
@@ -342,6 +373,36 @@ func TestFTPServer(t *testing.T) {
 		assert.True(t, rmdFound)
 	})
 
+	t.Run("error_replies_hide_disk_paths", func(t *testing.T) {
+		srv := testServerWithStorage(t, func(c *Config) {
+			c.Auth = true
+			c.Token = testToken
+			c.FTP = true
+		})
+		addr, rootDir := ftpTestServer(t, srv, nil, false)
+
+		tp := ftpDial(t, addr)
+		t.Cleanup(func() { _ = tp.Close() })
+		ftpLogin(t, tp, "user", "pass")
+
+		for _, cmd := range []string{
+			"LIST /missing-dir",
+			"NLST /missing.txt",
+			"MLSD /missing-dir",
+			"MLST /missing.txt",
+			"RNFR /missing.txt",
+		} {
+			id, err := tp.Cmd("%s", cmd)
+			require.NoError(t, err)
+			tp.StartResponse(id)
+			code, msg, err := tp.ReadCodeLine(550)
+			tp.EndResponse(id)
+			require.NoError(t, err, cmd)
+			assert.Equal(t, 550, code, cmd)
+			assert.NotContains(t, msg, rootDir, cmd)
+		}
+	})
+
 	t.Run("concurrent_login_sessions", func(t *testing.T) {
 		srv := testServerWithStorage(t, func(c *Config) {
 			c.Auth = true
@@ -349,7 +410,7 @@ func TestFTPServer(t *testing.T) {
 			c.FTP = true
 		})
 
-		addr := ftpTestServer(t, srv, nil, false)
+		addr, _ := ftpTestServer(t, srv, nil, false)
 
 		var wg sync.WaitGroup
 		for range 5 {
@@ -477,7 +538,7 @@ func TestFTPSServer(t *testing.T) {
 		c.FTP = true
 	})
 	tlsCfg := testTLSConfig(t)
-	addr := ftpTestServer(t, srv, tlsCfg, true)
+	addr, _ := ftpTestServer(t, srv, tlsCfg, true)
 
 	dialer := tls.Dialer{
 		NetDialer: &net.Dialer{Timeout: 2 * time.Second},

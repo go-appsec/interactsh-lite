@@ -262,7 +262,7 @@ func TestLiteIntegration_ftp_interaction(t *testing.T) {
 		c.FTP = true
 	})
 	client := integrationClient(t, ts.URL, testToken)
-	ftpAddr := ftpTestServer(t, srv, nil, false)
+	ftpAddr, _ := ftpTestServer(t, srv, nil, false)
 
 	tp := ftpDial(t, ftpAddr)
 	ftpLogin(t, tp, "alice", "secret")
@@ -415,7 +415,7 @@ func TestLiteIntegration_ftp_extra_shared(t *testing.T) {
 	client1 := integrationClient(t, ts.URL, testToken)
 	client2 := integrationClient(t, ts.URL, testToken)
 
-	ftpAddr := ftpTestServer(t, srv, nil, false)
+	ftpAddr, _ := ftpTestServer(t, srv, nil, false)
 
 	tp := ftpDial(t, ftpAddr)
 	ftpLogin(t, tp, "shared", "user")

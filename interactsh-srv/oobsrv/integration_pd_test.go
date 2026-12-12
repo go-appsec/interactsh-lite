@@ -250,7 +250,7 @@ func TestPDIntegration_ftp_interaction(t *testing.T) {
 		c.FTP = true
 	})
 	client := pdIntegrationClient(t, ts.URL, testToken)
-	ftpAddr := ftpTestServer(t, srv, nil, false)
+	ftpAddr, _ := ftpTestServer(t, srv, nil, false)
 
 	tp := ftpDial(t, ftpAddr)
 	ftpLogin(t, tp, "alice", "secret")
